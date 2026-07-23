@@ -6,8 +6,6 @@ node_modules/
 chain/cache/
 chain/artifacts/
 chain/deployment.local.json
-results/
-circuits/build/
 .DS_Store
 Thumbs.db
 .vscode/
