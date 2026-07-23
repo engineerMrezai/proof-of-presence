@@ -9,21 +9,31 @@ cheat-resistant readiness declaration.
 ## Architecture — three independent layers
 
 The system is split into the spec's three layers, each a self-contained folder
-with its **own config** and **own tests**, runnable on its own. No layer imports
-another; they connect only through their routers (the seam where an HTTP
-endpoint slots in later).
+with its **own config** and **own tests**, runnable on its own. A layer never
+imports another layer; they connect only through routers (the seam where an HTTP
+endpoint slots in later) and through the shared `packages/`.
 
 ```
 chain/         # On-chain layer — Solidity contract on a local Hardhat node
 client/        # Client layer — student device software (Python)
-coordinator/   # Off-chain layer — Coordinator (Python) [built in phase 3]
+coordinator/   # Off-chain layer — Coordinator (Python)
+packages/      # Independently distributable libraries (pip-installable units):
+               #   schemas, signing, zkp, fl, chain-client, ipfs
+               #   see packages/README.md
 ```
+
+`packages/` holds infrastructure and reusable tooling — gateways, adapters,
+crypto, models, message schemas — each a self-contained unit a layer installs on
+its own server. Domain/business logic stays inside its layer. For the shared
+crypto (`signing`, `zkp`, `fl`) capability is gated by which secret input you
+hold (private key, or the ZKP witness `S_real`), not by which file you have —
+the JWT model. Layers depend on `packages/`, never on each other.
 
 | Layer | Tech | Status |
 |---|---|---|
-| `chain/` | Solidity 0.8.24, Hardhat | ✅ complete, runnable, 20 tests |
-| `client/` | Python 3.11 | scaffold (phase 2) |
-| `coordinator/` | Python 3.11, PyTorch (later) | scaffold (phase 3) |
+| `chain/` | Solidity 0.8.24, Hardhat | complete, runnable, 20 tests |
+| `client/` | Python 3.11 | scaffold |
+| `coordinator/` | Python 3.11 | scaffold |
 
 ## Running the chain layer
 
@@ -45,19 +55,3 @@ See `chain/README.md` for local-node + deploy instructions.
 - **Layer independence.** Each layer carries its own config so it can run and be
   tested alone; the simulator that drives them end-to-end is reintroduced once
   the coordinator exists.
-
-## Phasing
-
-| Phase | Layer / component | State |
-|---|---|---|
-| 0 | project skeleton | ✅ |
-| 1 | **chain** — contract, deploy, gas, tests | ✅ |
-| 2 | **client** — error model, StudentClient, router | scaffold |
-| 3 | **coordinator** — S_hat, V, U, greedy selection | next |
-| 4 | ZKP — Circom circuit, prover (client) + verifier (coordinator) | |
-| 5 | Federated Learning — MLP + FedAvg | |
-| 6 | chain gateway (web3) + challenge signing + signature verify | |
-| 7 | IPFS (Kubo) storage + CID anchoring | |
-| 8 | orchestration — full 40-session run, 7 metrics | |
-| 9 | evaluation — 3 scenarios + figures | |
-| 10 | optional — security analysis + real microservices | |
