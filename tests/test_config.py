@@ -1,5 +1,3 @@
-"""Phase 0 test: config.yaml loads and matches the spec's default-parameters table."""
-
 import pytest
 
 from offchain.config import DEFAULT_CONFIG_PATH, load_config
@@ -11,10 +9,10 @@ def cfg():
 
 
 def test_spec_default_parameters(cfg):
-    assert cfg.simulation.num_students == 100      # N
-    assert cfg.simulation.num_selected == 20       # K
-    assert cfg.simulation.num_sessions == 40       # M
-    assert cfg.federated_learning.epochs == 2      # E
+    assert cfg.simulation.num_students == 100
+    assert cfg.simulation.num_selected == 20
+    assert cfg.simulation.num_sessions == 40
+    assert cfg.federated_learning.epochs == 2
     assert cfg.selection.beta1 == 0.5
     assert cfg.selection.beta2 == 0.5
     assert cfg.error_model.alpha1 == 0.4

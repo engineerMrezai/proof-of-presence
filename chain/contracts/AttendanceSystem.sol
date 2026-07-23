@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.24;
 
-
 interface ISessionRegistry {
     function startSession(bytes32 sessionId, address[] calldata selectedStudents, bytes32 nonce)
         external
@@ -12,10 +11,7 @@ interface ISessionRegistry {
     function closeSession(bytes32 sessionId, string calldata modelCID, string calldata logCID) external;
 }
 
-
 contract AttendanceSessionRegistry is ISessionRegistry {
-
-
     enum SessionStatus { NonExistent, Active, Closed }
 
     struct StudentResponse {
@@ -27,9 +23,9 @@ contract AttendanceSessionRegistry is ISessionRegistry {
     struct Session {
         SessionStatus status;
         bytes32 challenge;
-        address[] selectedStudents;      
-        string modelCID;                
-        string logCID;                   
+        address[] selectedStudents;
+        string modelCID;
+        string logCID;
         uint256 startedAt;
         uint256 closedAt;
     }
@@ -45,7 +41,6 @@ contract AttendanceSessionRegistry is ISessionRegistry {
         uint256 closedAt;
     }
 
-
     address public immutable coordinator;
 
     mapping(bytes32 => Session) private _sessions;
@@ -53,11 +48,9 @@ contract AttendanceSessionRegistry is ISessionRegistry {
     mapping(bytes32 => mapping(address => StudentResponse)) private _responses;
     mapping(bytes32 => uint256) private _respondedCount;
 
-
     event SessionStarted(bytes32 indexed sessionId, bytes32 challenge, address[] selectedStudents, uint256 startedAt);
     event ResponseSubmitted(bytes32 indexed sessionId, address indexed student, uint256 respondedAt);
     event SessionClosed(bytes32 indexed sessionId, string modelCID, string logCID, uint256 closedAt);
-
 
     error OnlyCoordinator();
     error SessionAlreadyExists();
@@ -69,12 +62,10 @@ contract AttendanceSessionRegistry is ISessionRegistry {
     error AlreadyResponded();
     error EmptySignature();
 
-
     constructor(address _coordinator) {
         require(_coordinator != address(0), "Coordinator address required");
         coordinator = _coordinator;
     }
-
 
     modifier onlyCoordinator() {
         if (msg.sender != coordinator) revert OnlyCoordinator();
@@ -86,9 +77,6 @@ contract AttendanceSessionRegistry is ISessionRegistry {
         _;
     }
 
-    /* ------------------------- ۱. ایجاد جلسه + انتشار Challenge ------------------------- */
-
-    /// @dev Challenge = hash(sessionID || nonce) — دقیقاً طبق فرمول سند پروژه
     function startSession(bytes32 sessionId, address[] calldata selectedStudents, bytes32 nonce)
         external
         override
@@ -115,15 +103,7 @@ contract AttendanceSessionRegistry is ISessionRegistry {
         emit SessionStarted(sessionId, challenge, selectedStudents, block.timestamp);
     }
 
-    /* ------------------------- ۲. ثبت پاسخ دانشجو (چالش امضاشده) ------------------------- */
-
-    /**
-     * @dev امضا توسط Coordinator relay می‌شود (طبق معماری سند، دانشجو امضا را می‌سازد
-     *      و از طریق Client/Coordinator به قرارداد می‌رسد)، بنابراین آدرس دانشجو
-     *      به‌صورت صریح پاس داده می‌شود؛ اعتبارسنجی رمزنگاری امضا در Coordinator
-     *      انجام می‌شود (طبق سند: «Coordinator امضا را Verify می‌کند») و اینجا فقط
-     *      ثبت رویداد روی زنجیره صورت می‌گیرد.
-     */
+    /// @dev Signature verification happens off-chain in the Coordinator; the chain only records it.
     function submitResponse(bytes32 sessionId, address student, bytes calldata signature)
         external
         override
@@ -143,8 +123,6 @@ contract AttendanceSessionRegistry is ISessionRegistry {
         emit ResponseSubmitted(sessionId, student, block.timestamp);
     }
 
-    /* -------------------------------- ۳. پایان جلسه -------------------------------- */
-
     function closeSession(bytes32 sessionId, string calldata modelCID, string calldata logCID)
         external
         override
@@ -159,8 +137,6 @@ contract AttendanceSessionRegistry is ISessionRegistry {
 
         emit SessionClosed(sessionId, modelCID, logCID, block.timestamp);
     }
-
-    /* -------------------------------- توابع خواندنی -------------------------------- */
 
     function getSession(bytes32 sessionId) external view returns (SessionView memory) {
         Session storage session = _sessions[sessionId];

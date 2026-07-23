@@ -1,4 +1,4 @@
-"""Typed loader for config.yaml — the single source of all tunable parameters."""
+"""Typed loader for config.yaml."""
 
 from dataclasses import dataclass
 from pathlib import Path

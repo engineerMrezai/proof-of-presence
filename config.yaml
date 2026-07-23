@@ -1,45 +1,41 @@
-# =====================================================================
-# Proof-of-Presence — central configuration
-# All values from the project spec's default-parameters table.
-# Change behavior here only; no code edits should ever be needed.
-# =====================================================================
+# All tunable parameters (spec defaults) — change behavior here, never in code.
 
 simulation:
-  num_students: 100        # N — total students
-  num_selected: 20         # K — students selected per session
-  num_sessions: 40         # M — total sessions
-  noise_sigma: 0.1         # σ — Gaussian noise on base state values
-  low_profile_ratio: 0.3   # fraction of students with low online probability
-  low_online_prob: 0.4     # online probability for low-profile students
-  high_online_prob: 0.9    # online probability for the rest
-  seed: 42                 # global RNG seed (reproducible runs)
+  num_students: 100
+  num_selected: 20
+  num_sessions: 40
+  noise_sigma: 0.1
+  low_profile_ratio: 0.3
+  low_online_prob: 0.4
+  high_online_prob: 0.9
+  seed: 42
 
 error_model:
-  alpha1: 0.4              # weight of (E - E_hat)^2
-  alpha2: 0.3              # weight of (Q - Q_hat)^2
-  alpha3: 0.3              # weight of (D - D_hat)^2  (α1+α2+α3 must equal 1)
-  epsilon_max: 0.3         # ε_max — ready/ZKP threshold on e_i
+  alpha1: 0.4
+  alpha2: 0.3
+  alpha3: 0.3
+  epsilon_max: 0.3
 
 selection:
-  beta1: 0.5               # weight of P(attend) in U_i
-  beta2: 0.5               # weight of V_i in U_i
-  greedy_ratio: 0.6        # 60% of K picked greedily by U_i, rest randomly
+  beta1: 0.5
+  beta2: 0.5
+  greedy_ratio: 0.6
 
 s_hat:
-  eta: 0.1                 # η — S_hat update rate
-  init: random             # cold start: "random" (uniform in [0,1]) — spec allows this
+  eta: 0.1
+  init: random
 
 federated_learning:
-  epochs: 2                # E — local epochs (spec: exactly 2)
+  epochs: 2
   hidden_neurons: 8
-  learning_rate: 0.05      # SGD learning rate for local training
-  test_set_size: 200       # simulator-side test set for FL Accuracy
+  learning_rate: 0.05
+  test_set_size: 200
 
 chain:
-  rpc_url: "http://127.0.0.1:8545"   # Hardhat local node
+  rpc_url: "http://127.0.0.1:8545"
 
 ipfs:
-  api_url: "http://127.0.0.1:5001"   # local Kubo daemon
+  api_url: "http://127.0.0.1:5001"
 
 paths:
   results_dir: "results"
