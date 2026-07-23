@@ -1,6 +1,6 @@
 import pytest
 
-from offchain.config import DEFAULT_CONFIG_PATH, load_config
+from common.config import DEFAULT_CONFIG_PATH, load_config
 
 
 @pytest.fixture(scope="module")

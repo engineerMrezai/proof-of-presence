@@ -18,14 +18,29 @@ cheat-resistant readiness declaration.
 
 ## Repository layout
 
+Each layer is a top-level package so the trust boundaries hold at the directory
+level. The client never imports the coordinator; the simulator is the harness
+that drives every layer over its own interface (like an integration test at the
+router level, not inside a service).
+
+Each layer owns its logic, a `router` (the only interface other layers call —
+the seam where an HTTP endpoint slots in later), and its own `tests/`.
+
 ```
-config.yaml          # ALL tunable parameters (spec defaults) — no code edits needed
-chain/               # Hardhat project: contract, tests, deploy scripts
-offchain/            # Python: coordinator, client, simulator, fl, zkp glue
-circuits/            # Circom circuits (ZKP)
-tests/               # pytest suites
-results/             # simulation outputs (gitignored)
-docs/                # design notes for the final report
+config.yaml            # ALL tunable parameters (spec defaults) — no code edits needed
+common/                # shared config loader (no business logic)
+  config.py
+  tests/
+chain/                 # On-chain layer — Hardhat: contract, deploy, test/
+  contracts/  scripts/  test/
+coordinator/           # Off-chain layer — Coordinator (S_hat, selection, FedAvg, verify)
+client/                # Client layer — student device (independent; future UI/port)
+  student_client.py  error_model.py  router.py  tests/
+simulator/             # Test harness — plays N students, wires the layers' routers
+  student.py  state.py  tests/
+circuits/              # Circom circuits (ZKP): client=prover, coordinator=verifier
+results/               # simulation outputs (gitignored)
+docs/                  # design notes for the final report
 ```
 
 ## Prerequisites
