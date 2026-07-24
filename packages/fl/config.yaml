@@ -1,0 +1,8 @@
+# FL model + training defaults (spec: 8 hidden, E=2 epochs).
+
+model:
+  hidden_neurons: 8
+
+training:
+  epochs: 2
+  learning_rate: 0.05
