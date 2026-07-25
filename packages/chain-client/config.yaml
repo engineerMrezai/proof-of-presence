@@ -1,0 +1,8 @@
+# Connection info. Switching local <-> real network is only a config change.
+
+rpc_url: "http://127.0.0.1:8545"
+abi_path: "../../chain/artifacts/contracts/AttendanceSystem.sol/AttendanceSessionRegistry.json"
+deployment_path: "../../chain/deployment.local.json"
+
+# Well-known Hardhat account #0 key — LOCAL DEV ONLY, replace on a real network.
+coordinator_private_key: "0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80"
