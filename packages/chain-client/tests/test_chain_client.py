@@ -13,6 +13,18 @@ def test_start_session_returns_gas_and_challenge(chain):
     assert r["challenge"].lower() == "0x" + expected.hex().removeprefix("0x")
 
 
+def test_student_discovers_challenge_from_event(chain):
+    session = Web3.keccak(text="listen-session")
+    started = chain.start_session(session, STUDENTS, NONCE)
+
+    events = chain.session_started_events(from_block=0)
+    mine = [e for e in events if e["session_id"] == session]
+    assert len(mine) == 1
+    ev = mine[0]
+    assert ev["challenge"].lower() == started["challenge"].lower()
+    assert STUDENTS[0] in ev["selected"]
+
+
 def test_full_lifecycle(chain):
     session = Web3.keccak(text="session-2")
     chain.start_session(session, STUDENTS, NONCE)
