@@ -50,6 +50,8 @@ class ChainClient:
         addrs = [Web3.to_checksum_address(a) for a in selected]
         receipt = self._send(self.contract.functions.startSession(_b32(session_id), addrs, _b32(nonce)))
         ev = self.contract.events.SessionStarted().process_receipt(receipt)
+        if not ev:
+            raise RuntimeError("no SessionStarted event — wrong contract address or no code deployed")
         challenge = ev[0]["args"]["challenge"]
         return {"gas": receipt["gasUsed"], "challenge": "0x" + challenge.hex().removeprefix("0x")}
 

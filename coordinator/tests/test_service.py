@@ -1,3 +1,4 @@
+import json
 import sys
 import uuid
 from pathlib import Path
@@ -9,6 +10,8 @@ from eth_account import Account
 _PKGS = Path(__file__).resolve().parents[2] / "packages"
 sys.path.append(str(_PKGS / "signing"))
 sys.path.append(str(_PKGS / "zkp"))
+sys.path.append(str(_PKGS / "ipfs"))
+from kubo import KuboClient  # noqa: E402
 from prove import prove  # noqa: E402
 from signing import sign  # noqa: E402
 
@@ -106,3 +109,23 @@ def test_gas_recorded_from_chain(base_url):
     assert report["gas"]["start_session"] > 0
     assert report["gas"]["submit_responses"] > 0
     assert report["gas"]["close_session"] > 0
+
+
+def test_finalize_stores_on_ipfs(base_url):
+    """Runs a full session, prints the CIDs, and reads the log back from IPFS."""
+    session, _, sel = _run_to_selection(base_url)
+    by_id = dict(STUDENTS)
+    for sid in sel["selected"]:
+        sig = sign(sel["challenge"], by_id[sid].key.hex())
+        httpx.post(base_url + f"/sessions/{session}/attendance", json={"student_id": sid, "signature": sig})
+    report = httpx.post(base_url + f"/sessions/{session}/finalize").json()
+
+    model_cid, log_cid = report["model_cid"], report["log_cid"]
+    print(f"\n[IPFS] model_cid = {model_cid}")
+    print(f"[IPFS] log_cid   = {log_cid}")
+
+    ipfs = KuboClient(load_config().ipfs.api_url)
+    stored = json.loads(ipfs.get(log_cid))
+    print(f"[IPFS] stored log = {json.dumps(stored)}")
+    assert stored["session"] == session
+    assert stored["selection_precision"] == report["selection_precision"]
