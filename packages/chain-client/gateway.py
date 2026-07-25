@@ -5,8 +5,6 @@ import json
 from eth_account import Account
 from web3 import Web3
 
-from config import load_config
-
 
 def _b32(v) -> bytes:
     b = bytes(v) if isinstance(v, (bytes, bytearray)) else bytes.fromhex(v[2:] if v.startswith("0x") else v)
@@ -29,6 +27,8 @@ class ChainClient:
 
     @classmethod
     def from_config(cls, cfg=None) -> "ChainClient":
+        from config import load_config
+
         cfg = cfg or load_config()
         abi = json.loads(cfg.abi_path.read_text())["abi"]
         dep = json.loads(cfg.deployment_path.read_text())
@@ -41,7 +41,10 @@ class ChainClient:
         })
         signed = self.acct.sign_transaction(tx)
         tx_hash = self.w3.eth.send_raw_transaction(signed.raw_transaction)
-        return self.w3.eth.wait_for_transaction_receipt(tx_hash)
+        receipt = self.w3.eth.wait_for_transaction_receipt(tx_hash)
+        if receipt["status"] != 1:
+            raise RuntimeError(f"{fn.fn_name} reverted on-chain")
+        return receipt
 
     def start_session(self, session_id, selected, nonce) -> dict:
         addrs = [Web3.to_checksum_address(a) for a in selected]
