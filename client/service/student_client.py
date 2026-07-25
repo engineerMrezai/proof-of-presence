@@ -30,10 +30,13 @@ class StudentClient:
         the selected list, return its session id + challenge (read from chain)."""
         if self._chain is None:
             raise RuntimeError("no chain connection to listen on")
+        found = None
         for ev in self._chain.session_started_events(from_block):
             if self.address in ev["selected"]:
-                return {"session_id": "0x" + ev["session_id"].hex().removeprefix("0x"), "challenge": ev["challenge"]}
-        return None
+                found = ev  # keep the most recent event, not the first stale one
+        if found is None:
+            return None
+        return {"session_id": "0x" + found["session_id"].hex().removeprefix("0x"), "challenge": found["challenge"]}
 
     def read_state(self, s_real) -> None:
         """The device reads its real state (a sensor read; injected in simulation)."""

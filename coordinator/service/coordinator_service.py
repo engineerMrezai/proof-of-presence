@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import threading
 
 import utils  # noqa: F401  puts the shared packages on sys.path
 import numpy as np
@@ -42,12 +43,21 @@ class CoordinatorService:
 
     def __init__(self, cfg):
         self._cfg = cfg
-        self._rng = np.random.default_rng(cfg.seed)
-        self._state = CoordinatorState(eta=cfg.s_hat.eta, rng=self._rng)
-        self._model = new_weights(seed=cfg.seed)
-        self._sessions: dict[str, Session] = {}
+        self._require_zkp = cfg.require_zkp
         self._chain = None
         self._ipfs = None
+        self._lock = threading.Lock()  # guards session state under concurrent readiness
+        self.reset()
+
+    def reset(self, require_zkp: bool | None = None) -> dict:
+        """Fresh state + model for a new scenario run; optionally flip ZKP mode."""
+        self._rng = np.random.default_rng(self._cfg.seed)
+        self._state = CoordinatorState(eta=self._cfg.s_hat.eta, rng=self._rng)
+        self._model = new_weights(seed=self._cfg.seed)
+        self._sessions: dict[str, Session] = {}
+        if require_zkp is not None:
+            self._require_zkp = require_zkp
+        return {"reset": True, "require_zkp": self._require_zkp}
 
     def _chain_client(self):
         if self._chain is None:
@@ -86,21 +96,22 @@ class CoordinatorService:
         if ready != 1:
             return {"accepted": False, "reason": "not ready"}
 
-        if not self._cfg.require_zkp:  # no-ZKP scenario: accept without verifying
-            session.candidates[student_id] = {}
+        if not self._require_zkp:  # no-ZKP scenario: accept without verifying
+            with self._lock:
+                session.candidates[student_id] = {}
             return {"accepted": True}
 
         if not proof:
             return {"accepted": False, "reason": "ready requires a ZKP proof"}
-        res = zkp_verify(proof["proof"], proof["public"])
-        session.zkp_times.append(res["verify_ms"])
-        session.zkp_total += 1
-        if not res["valid"]:
-            return {"accepted": False, "reason": "invalid proof"}
-
-        session.zkp_valid += 1
-        session.candidates[student_id] = {}
-        return {"accepted": True}
+        res = zkp_verify(proof["proof"], proof["public"])  # slow snarkjs call, kept outside the lock
+        with self._lock:
+            session.zkp_times.append(res["verify_ms"])
+            session.zkp_total += 1
+            valid = res["valid"]
+            if valid:
+                session.zkp_valid += 1
+                session.candidates[student_id] = {}
+        return {"accepted": valid} if valid else {"accepted": False, "reason": "invalid proof"}
 
     def select(self, sid: str, k: int | None, mode: str = "greedy") -> dict:
         session = self._get(sid)

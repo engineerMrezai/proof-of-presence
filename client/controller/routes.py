@@ -61,8 +61,12 @@ def build_router(clients: dict, cfg, chain=None) -> APIRouter:
 
     @router.post("/students/{sid}/readiness")
     def readiness(sid: int, req: ReadinessReq):
-        pkg = _get(sid).make_readiness(req.s_hat)
-        return {**pkg.to_dict(), "prove_ms": _get(sid).last_prove_ms}
+        client = _get(sid)
+        try:
+            pkg = client.make_readiness(req.s_hat)
+        except Exception as e:  # a prove failing under parallel load must not crash the whole run
+            return {"student_id": sid, "ready": 0, "proof": None, "prove_ms": None, "error": str(e)}
+        return {**pkg.to_dict(), "prove_ms": client.last_prove_ms}
 
     @router.post("/students/{sid}/sign")
     def sign_challenge(sid: int, req: SignReq):

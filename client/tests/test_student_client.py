@@ -36,6 +36,13 @@ def test_listen_finds_own_session():
     assert found["challenge"] == "0x" + "bb" * 32
 
 
+def test_listen_returns_most_recent_session():
+    old = {"session_id": bytes.fromhex("aa" * 32), "challenge": "0x" + "11" * 32, "selected": [ACCT.address]}
+    new = {"session_id": bytes.fromhex("bb" * 32), "challenge": "0x" + "22" * 32, "selected": [ACCT.address]}
+    found = make_client(FakeChain([old, new])).listen_for_session()
+    assert found["challenge"] == "0x" + "22" * 32  # current session, not the stale first one
+
+
 def test_listen_ignores_other_session():
     ev = {"session_id": bytes.fromhex("aa" * 32), "challenge": "0x" + "bb" * 32,
           "selected": [Account.from_key("0x" + "99" * 32).address]}

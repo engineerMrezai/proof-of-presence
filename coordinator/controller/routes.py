@@ -31,6 +31,10 @@ class AggregateReq(BaseModel):
     deltas: list[dict]
 
 
+class ResetReq(BaseModel):
+    require_zkp: bool | None = None
+
+
 def build_router(service: CoordinatorService) -> APIRouter:
     router = APIRouter()
 
@@ -41,6 +45,10 @@ def build_router(service: CoordinatorService) -> APIRouter:
     @router.get("/model")
     def model():
         return {"weights": service.global_weights()}
+
+    @router.post("/reset")
+    def reset(req: ResetReq):
+        return service.reset(req.require_zkp)
 
     @router.post("/students")
     def register(req: RegisterReq):
