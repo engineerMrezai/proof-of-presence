@@ -85,9 +85,13 @@ class CoordinatorService:
         session = self._get(sid)
         if ready != 1:
             return {"accepted": False, "reason": "not ready"}
+
+        if not self._cfg.require_zkp:  # no-ZKP scenario: accept without verifying
+            session.candidates[student_id] = {}
+            return {"accepted": True}
+
         if not proof:
             return {"accepted": False, "reason": "ready requires a ZKP proof"}
-
         res = zkp_verify(proof["proof"], proof["public"])
         session.zkp_times.append(res["verify_ms"])
         session.zkp_total += 1
@@ -98,7 +102,7 @@ class CoordinatorService:
         session.candidates[student_id] = {}
         return {"accepted": True}
 
-    def select(self, sid: str, k: int | None) -> dict:
+    def select(self, sid: str, k: int | None, mode: str = "greedy") -> dict:
         session = self._get(sid)
         k = k or self._cfg.selection.num_selected
         cands = list(session.candidates)
@@ -107,7 +111,8 @@ class CoordinatorService:
                        self._cfg.selection.beta1, self._cfg.selection.beta2)
             for i in cands
         }
-        session.selected = select(cands, scores, k, self._cfg.selection.greedy_ratio, self._rng)
+        greedy_ratio = self._cfg.selection.greedy_ratio if mode == "greedy" else 0.0
+        session.selected = select(cands, scores, k, greedy_ratio, self._rng)
 
         addrs = [self._state.students[i].address for i in session.selected]
         res = self._chain_client().start_session(session.sid_b32, addrs, session.nonce)
@@ -126,6 +131,9 @@ class CoordinatorService:
             session.gas["submit_responses"] += self._chain_client().submit_response(
                 session.sid_b32, address, signature)["gas"]
         return {"valid": valid}
+
+    def global_weights(self) -> dict:
+        return weights_to_json(self._model)
 
     def aggregate(self, sid: str, deltas: list[dict]) -> dict:
         self._model = apply_delta(self._model, fedavg([weights_from_json(d) for d in deltas]))

@@ -1,5 +1,7 @@
 # Coordinator parameters (spec defaults).
 
+require_zkp: true         # false only for the "no-ZKP" comparison scenario
+
 selection:
   num_selected: 20        # K
   beta1: 0.5

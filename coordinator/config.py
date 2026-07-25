@@ -46,6 +46,7 @@ class CoordinatorConfig:
     service: ServiceConfig
     chain: ChainConfig
     ipfs: IPFSConfig
+    require_zkp: bool
     seed: int
 
 
@@ -68,6 +69,7 @@ def load_config(path: str | Path = DEFAULT_CONFIG_PATH) -> CoordinatorConfig:
             coordinator_private_key=ch["coordinator_private_key"],
         ),
         ipfs=IPFSConfig(**raw["ipfs"]),
+        require_zkp=raw["require_zkp"],
         seed=raw["seed"],
     )
     if not 0.0 <= cfg.selection.greedy_ratio <= 1.0:

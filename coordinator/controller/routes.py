@@ -19,6 +19,7 @@ class ReadinessReq(BaseModel):
 
 class SelectReq(BaseModel):
     k: int | None = None
+    mode: str = "greedy"
 
 
 class AttendanceReq(BaseModel):
@@ -36,6 +37,10 @@ def build_router(service: CoordinatorService) -> APIRouter:
     @router.get("/health")
     def health():
         return service.health()
+
+    @router.get("/model")
+    def model():
+        return {"weights": service.global_weights()}
 
     @router.post("/students")
     def register(req: RegisterReq):
@@ -55,7 +60,7 @@ def build_router(service: CoordinatorService) -> APIRouter:
     @router.post("/sessions/{sid}/select")
     def do_select(sid: str, req: SelectReq):
         try:
-            return service.select(sid, req.k)
+            return service.select(sid, req.k, req.mode)
         except KeyError:
             raise HTTPException(404, "session not found")
 
