@@ -10,5 +10,6 @@ packages/zkp/build/
 simulator/results/
 .DS_Store
 Thumbs.db
+~$*.docx
 .vscode/
 .idea/
