@@ -15,6 +15,12 @@ class SelectionConfig:
 
 
 @dataclass(frozen=True)
+class AggregationConfig:
+    max_norm: float = 0.0
+    robust: bool = False
+
+
+@dataclass(frozen=True)
 class SHatConfig:
     eta: float
     init: str
@@ -42,6 +48,7 @@ class IPFSConfig:
 @dataclass(frozen=True)
 class CoordinatorConfig:
     selection: SelectionConfig
+    aggregation: AggregationConfig
     s_hat: SHatConfig
     service: ServiceConfig
     chain: ChainConfig
@@ -60,6 +67,7 @@ def load_config(path: str | Path = DEFAULT_CONFIG_PATH) -> CoordinatorConfig:
     ch = raw["chain"]
     cfg = CoordinatorConfig(
         selection=SelectionConfig(**raw["selection"]),
+        aggregation=AggregationConfig(**raw.get("aggregation", {})),
         s_hat=SHatConfig(**raw["s_hat"]),
         service=ServiceConfig(**raw["service"]),
         chain=ChainConfig(

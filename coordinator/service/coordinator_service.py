@@ -8,6 +8,7 @@ import numpy as np
 from web3 import Web3
 
 from aggregation import apply_delta, fedavg
+from encode import expected_public
 from model import new_weights
 from signing import verify as verify_signature
 from snark import is_built as zkp_is_built
@@ -103,6 +104,19 @@ class CoordinatorService:
 
         if not proof:
             return {"accepted": False, "reason": "ready requires a ZKP proof"}
+
+        # Bind the proof to THIS student: its public signals must be the ones we
+        # published for them. Without this a valid proof can simply be replayed.
+        expected = expected_public(
+            session.published[student_id]["s_hat"],
+            self._cfg.error_model.alphas,
+            self._cfg.error_model.epsilon_max,
+        )
+        if list(proof.get("public", [])) != expected:
+            with self._lock:
+                session.zkp_total += 1
+            return {"accepted": False, "reason": "proof does not match this student's published S_hat"}
+
         res = zkp_verify(proof["proof"], proof["public"])  # slow snarkjs call, kept outside the lock
         with self._lock:
             session.zkp_times.append(res["verify_ms"])
@@ -127,16 +141,16 @@ class CoordinatorService:
 
         addrs = [self._state.students[i].address for i in session.selected]
         res = self._chain_client().start_session(session.sid_b32, addrs, session.nonce)
-        session.challenge = res["challenge"]
         session.gas["start_session"] = res["gas"]
-        return {"selected": session.selected, "scores": scores, "challenge": session.challenge}
+        return {"selected": session.selected, "scores": scores, "nonce": res["nonce"]}
 
     def record_attendance(self, sid: str, student_id: int, signature: str) -> dict:
         session = self._get(sid)
         if student_id not in session.selected:
             raise ValueError("student not selected")
         address = self._state.students[student_id].address
-        valid = verify_signature(session.challenge, signature, address)
+        challenge = self._chain_client().challenge_for(session.sid_b32, address)
+        valid = verify_signature(challenge, signature, address)
         if valid:
             session.attendance[student_id] = 1
             session.gas["submit_responses"] += self._chain_client().submit_response(
@@ -147,7 +161,12 @@ class CoordinatorService:
         return weights_to_json(self._model)
 
     def aggregate(self, sid: str, deltas: list[dict]) -> dict:
-        self._model = apply_delta(self._model, fedavg([weights_from_json(d) for d in deltas]))
+        avg = fedavg(
+            [weights_from_json(d) for d in deltas],
+            max_norm=self._cfg.aggregation.max_norm,
+            robust=self._cfg.aggregation.robust,
+        )
+        self._model = apply_delta(self._model, avg)
         return {"aggregated": len(deltas)}
 
     def finalize(self, sid: str) -> dict:

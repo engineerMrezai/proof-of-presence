@@ -77,6 +77,8 @@ def build_router(clients: dict, cfg, chain=None) -> APIRouter:
         delta = _get(sid).local_train(
             weights_from_json(req.global_weights), req.X, req.Y,
             cfg.federated_learning.epochs, cfg.federated_learning.learning_rate,
+            clip_norm=cfg.federated_learning.clip_norm,
+            noise_std=cfg.federated_learning.noise_std,
         )
         return {"delta": weights_to_json(delta)}
 

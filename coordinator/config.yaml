@@ -2,6 +2,10 @@
 
 require_zkp: true         # false only for the "no-ZKP" comparison scenario
 
+aggregation:
+  max_norm: 1.0           # clip each incoming ΔW
+  robust: true            # coordinate-wise median instead of a plain mean
+
 selection:
   num_selected: 20        # K
   beta1: 0.5

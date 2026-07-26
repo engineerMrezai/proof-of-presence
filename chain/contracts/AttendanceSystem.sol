@@ -22,7 +22,7 @@ contract AttendanceSessionRegistry is ISessionRegistry {
 
     struct Session {
         SessionStatus status;
-        bytes32 challenge;
+        bytes32 nonce;
         address[] selectedStudents;
         string modelCID;
         string logCID;
@@ -32,7 +32,7 @@ contract AttendanceSessionRegistry is ISessionRegistry {
 
     struct SessionView {
         SessionStatus status;
-        bytes32 challenge;
+        bytes32 nonce;
         uint256 selectedCount;
         uint256 respondedCount;
         string modelCID;
@@ -48,7 +48,7 @@ contract AttendanceSessionRegistry is ISessionRegistry {
     mapping(bytes32 => mapping(address => StudentResponse)) private _responses;
     mapping(bytes32 => uint256) private _respondedCount;
 
-    event SessionStarted(bytes32 indexed sessionId, bytes32 challenge, address[] selectedStudents, uint256 startedAt);
+    event SessionStarted(bytes32 indexed sessionId, bytes32 nonce, address[] selectedStudents, uint256 startedAt);
     event ResponseSubmitted(bytes32 indexed sessionId, address indexed student, uint256 respondedAt);
     event SessionClosed(bytes32 indexed sessionId, string modelCID, string logCID, uint256 closedAt);
 
@@ -61,6 +61,8 @@ contract AttendanceSessionRegistry is ISessionRegistry {
     error StudentNotSelected();
     error AlreadyResponded();
     error EmptySignature();
+    error BadSignatureLength();
+    error InvalidSignature();
 
     constructor(address _coordinator) {
         require(_coordinator != address(0), "Coordinator address required");
@@ -86,11 +88,9 @@ contract AttendanceSessionRegistry is ISessionRegistry {
         if (_sessions[sessionId].status != SessionStatus.NonExistent) revert SessionAlreadyExists();
         if (selectedStudents.length == 0) revert EmptySelection();
 
-        challenge = keccak256(abi.encodePacked(sessionId, nonce));
-
         Session storage session = _sessions[sessionId];
         session.status = SessionStatus.Active;
-        session.challenge = challenge;
+        session.nonce = nonce;
         session.startedAt = block.timestamp;
 
         for (uint256 i = 0; i < selectedStudents.length; i++) {
@@ -100,10 +100,35 @@ contract AttendanceSessionRegistry is ISessionRegistry {
             session.selectedStudents.push(student);
         }
 
-        emit SessionStarted(sessionId, challenge, selectedStudents, block.timestamp);
+        emit SessionStarted(sessionId, nonce, selectedStudents, block.timestamp);
+        return challengeFor(sessionId, selectedStudents[0]);
     }
 
-    /// @dev Signature verification happens off-chain in the Coordinator; the chain only records it.
+    /// @notice Per-student challenge: binding the address makes a signature usable
+    /// by exactly one student, so it cannot be replayed or front-run by anyone else.
+    function challengeFor(bytes32 sessionId, address student) public view returns (bytes32) {
+        return keccak256(abi.encodePacked(sessionId, _sessions[sessionId].nonce, student));
+    }
+
+    function _recover(bytes32 challenge, bytes calldata signature) private pure returns (address) {
+        if (signature.length != 65) revert BadSignatureLength();
+        bytes32 r;
+        bytes32 s;
+        uint8 v;
+        assembly {
+            r := calldataload(signature.offset)
+            s := calldataload(add(signature.offset, 32))
+            v := byte(0, calldataload(add(signature.offset, 64)))
+        }
+        if (v < 27) v += 27;
+        // reject the malleable upper half of the curve order
+        if (uint256(s) > 0x7FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF5D576E7357A4501DDFE92F46681B20A0) revert InvalidSignature();
+        bytes32 digest = keccak256(abi.encodePacked("\x19Ethereum Signed Message:\n32", challenge));
+        return ecrecover(digest, v, r, s);
+    }
+
+    /// @dev The signature is verified ON-CHAIN against the student's own challenge, so
+    /// the caller no longer has to be trusted: a forged or replayed blob simply reverts.
     function submitResponse(bytes32 sessionId, address student, bytes calldata signature)
         external
         override
@@ -112,6 +137,7 @@ contract AttendanceSessionRegistry is ISessionRegistry {
         if (!_isSelected[sessionId][student]) revert StudentNotSelected();
         if (_responses[sessionId][student].responded) revert AlreadyResponded();
         if (signature.length == 0) revert EmptySignature();
+        if (_recover(challengeFor(sessionId, student), signature) != student) revert InvalidSignature();
 
         _responses[sessionId][student] = StudentResponse({
             responded: true,
@@ -144,7 +170,7 @@ contract AttendanceSessionRegistry is ISessionRegistry {
 
         return SessionView({
             status: session.status,
-            challenge: session.challenge,
+            nonce: session.nonce,
             selectedCount: session.selectedStudents.length,
             respondedCount: _respondedCount[sessionId],
             modelCID: session.modelCID,

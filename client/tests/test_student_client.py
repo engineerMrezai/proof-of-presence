@@ -29,18 +29,40 @@ class FakeChain:
     def session_started_events(self, from_block=0):
         return self._events
 
+    def challenge_for(self, session_id, student):
+        # mirrors the contract: keccak(sessionId || nonce || student)
+        from web3 import Web3
+        nonce = next(e["nonce"] for e in self._events if e["session_id"] == session_id)
+        return Web3.solidity_keccak(
+            ["bytes32", "bytes32", "address"],
+            [session_id, bytes.fromhex(nonce.removeprefix("0x")), Web3.to_checksum_address(student)],
+        ).hex()
+
 
 def test_listen_finds_own_session():
-    ev = {"session_id": bytes.fromhex("aa" * 32), "challenge": "0x" + "bb" * 32, "selected": [ACCT.address]}
-    found = make_client(FakeChain([ev])).listen_for_session()
-    assert found["challenge"] == "0x" + "bb" * 32
+    ev = {"session_id": bytes.fromhex("aa" * 32), "nonce": "0x" + "bb" * 32, "selected": [ACCT.address]}
+    chain = FakeChain([ev])
+    found = make_client(chain).listen_for_session()
+    assert found["challenge"] == chain.challenge_for(ev["session_id"], ACCT.address)
+
+
+def test_listen_challenge_differs_per_student():
+    other = Account.from_key("0x" + "77" * 32)
+    ev = {"session_id": bytes.fromhex("aa" * 32), "nonce": "0x" + "bb" * 32,
+          "selected": [ACCT.address, other.address]}
+    chain = FakeChain([ev])
+    mine = make_client(chain).listen_for_session()["challenge"]
+    theirs = chain.challenge_for(ev["session_id"], other.address)
+    assert mine != theirs  # a stolen challenge is useless to anyone else
 
 
 def test_listen_returns_most_recent_session():
-    old = {"session_id": bytes.fromhex("aa" * 32), "challenge": "0x" + "11" * 32, "selected": [ACCT.address]}
-    new = {"session_id": bytes.fromhex("bb" * 32), "challenge": "0x" + "22" * 32, "selected": [ACCT.address]}
-    found = make_client(FakeChain([old, new])).listen_for_session()
-    assert found["challenge"] == "0x" + "22" * 32  # current session, not the stale first one
+    old = {"session_id": bytes.fromhex("aa" * 32), "nonce": "0x" + "11" * 32, "selected": [ACCT.address]}
+    new = {"session_id": bytes.fromhex("bb" * 32), "nonce": "0x" + "22" * 32, "selected": [ACCT.address]}
+    chain = FakeChain([old, new])
+    found = make_client(chain).listen_for_session()
+    # current session, not the stale first one
+    assert found["challenge"] == chain.challenge_for(new["session_id"], ACCT.address)
 
 
 def test_listen_ignores_other_session():

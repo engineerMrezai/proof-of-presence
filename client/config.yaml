@@ -9,6 +9,8 @@ error_model:
 federated_learning:
   epochs: 2
   learning_rate: 0.3
+  clip_norm: 1.0            # bound ΔW before it leaves the device
+  noise_std: 0.01           # DP noise added on-device, breaks gradient inversion
 
 service:
   host: "127.0.0.1"

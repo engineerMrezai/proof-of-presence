@@ -22,6 +22,8 @@ class ErrorModelConfig:
 class FLConfig:
     epochs: int
     learning_rate: float
+    clip_norm: float = 0.0
+    noise_std: float = 0.0
 
 
 @dataclass(frozen=True)

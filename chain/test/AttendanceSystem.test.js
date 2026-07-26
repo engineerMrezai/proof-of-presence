@@ -22,6 +22,12 @@ describe("AttendanceSessionRegistry", function () {
     return ctx;
   }
 
+  // the challenge is per-student now, so a response must be signed by that student
+  async function signFor(registry, sessionId, signer) {
+    const challenge = await registry.challengeFor(sessionId, signer.address);
+    return signer.signMessage(ethers.getBytes(challenge));
+  }
+
   describe("deployment", function () {
     it("stores the coordinator address", async function () {
       const { registry, coordinator } = await loadFixture(deployFixture);
@@ -35,12 +41,18 @@ describe("AttendanceSessionRegistry", function () {
   });
 
   describe("startSession", function () {
-    it("computes Challenge = keccak256(sessionId || nonce) exactly as the spec formula", async function () {
-      const { registry, sessionId, nonce, selected } = await loadFixture(deployFixture);
+    it("derives a per-student Challenge = keccak256(sessionId || nonce || student)", async function () {
+      const { registry, sessionId, nonce, selected, student1, student2 } = await loadFixture(deployFixture);
       await registry.startSession(sessionId, selected, nonce);
-      const expected = ethers.solidityPackedKeccak256(["bytes32", "bytes32"], [sessionId, nonce]);
-      const session = await registry.getSession(sessionId);
-      expect(session.challenge).to.equal(expected);
+
+      const expected = ethers.solidityPackedKeccak256(
+        ["bytes32", "bytes32", "address"], [sessionId, nonce, student1.address]
+      );
+      expect(await registry.challengeFor(sessionId, student1.address)).to.equal(expected);
+      // and it must differ per student, which is what blocks cross-student replay
+      expect(await registry.challengeFor(sessionId, student1.address)).to.not.equal(
+        await registry.challengeFor(sessionId, student2.address)
+      );
     });
 
     it("activates the session and records the selected students", async function () {
@@ -93,7 +105,7 @@ describe("AttendanceSessionRegistry", function () {
   describe("submitResponse", function () {
     it("records a selected student's signed challenge and emits ResponseSubmitted", async function () {
       const { registry, sessionId, student1 } = await loadFixture(startedSessionFixture);
-      const signature = "0x" + "ab".repeat(65);
+      const signature = await signFor(registry, sessionId, student1);
 
       await expect(registry.submitResponse(sessionId, student1.address, signature))
         .to.emit(registry, "ResponseSubmitted")
@@ -114,10 +126,33 @@ describe("AttendanceSessionRegistry", function () {
 
     it("reverts on a second response from the same student", async function () {
       const { registry, sessionId, student1 } = await loadFixture(startedSessionFixture);
-      await registry.submitResponse(sessionId, student1.address, "0x01");
+      const signature = await signFor(registry, sessionId, student1);
+      await registry.submitResponse(sessionId, student1.address, signature);
       await expect(
-        registry.submitResponse(sessionId, student1.address, "0x02")
+        registry.submitResponse(sessionId, student1.address, signature)
       ).to.be.revertedWithCustomError(registry, "AlreadyResponded");
+    });
+
+    it("rejects a forged signature instead of storing it", async function () {
+      const { registry, sessionId, student1 } = await loadFixture(startedSessionFixture);
+      await expect(
+        registry.submitResponse(sessionId, student1.address, "0x" + "ab".repeat(65))
+      ).to.be.revertedWithCustomError(registry, "InvalidSignature");
+    });
+
+    it("rejects another student's signature replayed into this slot", async function () {
+      const { registry, sessionId, student1, student2 } = await loadFixture(startedSessionFixture);
+      const student2Sig = await signFor(registry, sessionId, student2);
+      await expect(
+        registry.submitResponse(sessionId, student1.address, student2Sig)
+      ).to.be.revertedWithCustomError(registry, "InvalidSignature");
+    });
+
+    it("accepts a genuine signature no matter who relays it", async function () {
+      const { registry, sessionId, student1, outsider } = await loadFixture(startedSessionFixture);
+      const signature = await signFor(registry, sessionId, student1);
+      await registry.connect(outsider).submitResponse(sessionId, student1.address, signature);
+      expect((await registry.getResponse(sessionId, student1.address)).responded).to.be.true;
     });
 
     it("reverts on an empty signature", async function () {
@@ -185,9 +220,10 @@ describe("AttendanceSessionRegistry", function () {
     });
 
     it("full lifecycle: start → all respond → close", async function () {
-      const { registry, sessionId, selected } = await loadFixture(startedSessionFixture);
-      for (const [i, student] of selected.entries()) {
-        await registry.submitResponse(sessionId, student, "0x" + "cd".repeat(65));
+      const { registry, sessionId, selected, student1, student2, student3 } =
+        await loadFixture(startedSessionFixture);
+      for (const [i, signer] of [student1, student2, student3].entries()) {
+        await registry.submitResponse(sessionId, signer.address, await signFor(registry, sessionId, signer));
         expect((await registry.getSession(sessionId)).respondedCount).to.equal(BigInt(i + 1));
       }
       await registry.closeSession(sessionId, "QmM", "QmL");

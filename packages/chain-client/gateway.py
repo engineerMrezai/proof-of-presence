@@ -36,16 +36,22 @@ class ChainClient:
 
     def session_started_events(self, from_block: int = 0) -> list[dict]:
         """Read-only: the SessionStarted events a student polls to discover its
-        challenge. Needs no private key."""
+        session. The challenge is per-student, so the event carries the nonce and
+        each student derives its own. Needs no private key."""
         out = []
         for lg in self.contract.events.SessionStarted().get_logs(from_block=from_block):
             a = lg["args"]
             out.append({
                 "session_id": a["sessionId"],
-                "challenge": "0x" + a["challenge"].hex().removeprefix("0x"),
+                "nonce": "0x" + a["nonce"].hex().removeprefix("0x"),
                 "selected": [Web3.to_checksum_address(x) for x in a["selectedStudents"]],
             })
         return out
+
+    def challenge_for(self, session_id, student) -> str:
+        """The challenge this one student must sign — bound to its address."""
+        c = self.contract.functions.challengeFor(_b32(session_id), Web3.to_checksum_address(student)).call()
+        return "0x" + c.hex().removeprefix("0x")
 
     def _send(self, fn) -> dict:
         if self.acct is None:
@@ -67,8 +73,7 @@ class ChainClient:
         ev = self.contract.events.SessionStarted().process_receipt(receipt)
         if not ev:
             raise RuntimeError("no SessionStarted event — wrong contract address or no code deployed")
-        challenge = ev[0]["args"]["challenge"]
-        return {"gas": receipt["gasUsed"], "challenge": "0x" + challenge.hex().removeprefix("0x")}
+        return {"gas": receipt["gasUsed"], "nonce": "0x" + ev[0]["args"]["nonce"].hex().removeprefix("0x")}
 
     def submit_response(self, session_id, student, signature) -> dict:
         fn = self.contract.functions.submitResponse(_b32(session_id), Web3.to_checksum_address(student), _bytes(signature))
@@ -80,5 +85,5 @@ class ChainClient:
 
     def get_session(self, session_id) -> dict:
         s = self.contract.functions.getSession(_b32(session_id)).call()
-        fields = ["status", "challenge", "selectedCount", "respondedCount", "modelCID", "logCID", "startedAt", "closedAt"]
+        fields = ["status", "nonce", "selectedCount", "respondedCount", "modelCID", "logCID", "startedAt", "closedAt"]
         return dict(zip(fields, s))

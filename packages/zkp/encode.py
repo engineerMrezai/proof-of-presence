@@ -23,6 +23,14 @@ def encode_inputs(s_real, s_hat, alphas, eps_max, scale: int = SCALE) -> dict:
     return out
 
 
+def expected_public(s_hat, alphas, eps_max, scale: int = SCALE) -> list[str]:
+    """The public signals a proof MUST carry for this student, in circuit order:
+    [ok, Ehat, Qhat, Dhat, a1, a2, a3, eps]. Comparing against this is what stops
+    a valid proof issued for one student being replayed by another."""
+    vals = [1] + [to_fixed(v, scale) for v in (*s_hat, *alphas, eps_max)]
+    return [str(v) for v in vals]
+
+
 def error_real(s_real, s_hat, alphas) -> float:
     return sum(a * (r - h) ** 2 for a, r, h in zip(alphas, s_real, s_hat))
 

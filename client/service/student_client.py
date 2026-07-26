@@ -26,8 +26,9 @@ class StudentClient:
         self.last_prove_ms: float | None = None
 
     def listen_for_session(self, from_block: int = 0) -> dict | None:
-        """Poll the contract's SessionStarted events and, if this student is in
-        the selected list, return its session id + challenge (read from chain)."""
+        """Poll the contract's SessionStarted events and, if this student is in the
+        selected list, return its session id + its OWN challenge. The challenge is
+        derived per-student from the chain, so it is useless to anybody else."""
         if self._chain is None:
             raise RuntimeError("no chain connection to listen on")
         found = None
@@ -36,7 +37,10 @@ class StudentClient:
                 found = ev  # keep the most recent event, not the first stale one
         if found is None:
             return None
-        return {"session_id": "0x" + found["session_id"].hex().removeprefix("0x"), "challenge": found["challenge"]}
+        return {
+            "session_id": "0x" + found["session_id"].hex().removeprefix("0x"),
+            "challenge": self._chain.challenge_for(found["session_id"], self.address),
+        }
 
     def read_state(self, s_real) -> None:
         """The device reads its real state (a sensor read; injected in simulation)."""
@@ -61,5 +65,7 @@ class StudentClient:
     def sign_challenge(self, challenge: str) -> str:
         return sign(challenge, self._private_key)
 
-    def local_train(self, global_weights, X, Y, epochs: int, lr: float) -> dict:
-        return train_local(global_weights, X, Y, epochs, lr)
+    def local_train(self, global_weights, X, Y, epochs: int, lr: float,
+                    clip_norm: float = 0.0, noise_std: float = 0.0) -> dict:
+        return train_local(global_weights, X, Y, epochs, lr,
+                           clip_norm=clip_norm, noise_std=noise_std)
