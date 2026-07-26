@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from eth_account import Account
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 
@@ -8,8 +9,8 @@ from utils.serialization import weights_from_json, weights_to_json
 
 
 class CreateReq(BaseModel):
-    address: str
     private_key: str
+    address: str | None = None  # derived from the key when omitted
 
 
 class StateReq(BaseModel):
@@ -44,10 +45,11 @@ def build_router(clients: dict, cfg, chain=None) -> APIRouter:
 
     @router.post("/students/{sid}")
     def create(sid: int, req: CreateReq):
+        address = req.address or Account.from_key(req.private_key).address
         clients[sid] = StudentClient(
-            sid, req.address, req.private_key, cfg.error_model.alphas, cfg.error_model.epsilon_max, chain
+            sid, address, req.private_key, cfg.error_model.alphas, cfg.error_model.epsilon_max, chain
         )
-        return {"created": sid, "address": req.address}
+        return {"created": sid, "address": address}
 
     @router.post("/students/{sid}/listen")
     def listen(sid: int):

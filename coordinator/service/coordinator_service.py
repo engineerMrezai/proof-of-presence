@@ -31,6 +31,7 @@ class Session:
         self.candidates: dict[int, dict] = {}
         self.selected: list[int] = []
         self.attendance: dict[int, int] = {}
+        self.deltas: dict[int, dict] = {}  # ΔW submitted per student, aggregated on demand
         self.zkp_times: list[float] = []
         self.zkp_valid = 0
         self.zkp_total = 0
@@ -91,6 +92,16 @@ class CoordinatorService:
         self._sessions[sid] = session
         return {"published": session.published}
 
+    def published(self, sid: str) -> dict:
+        """What the coordinator announced for this session — readable by any student."""
+        session = self._get(sid)
+        return {
+            "published": session.published,
+            "selected": session.selected,
+            "challenge": session.challenge,
+            "candidates": sorted(session.candidates),
+        }
+
     def submit_readiness(self, sid: str, student_id: int, ready: int, proof: dict | None) -> dict:
         session = self._get(sid)
         if ready != 1:
@@ -146,8 +157,22 @@ class CoordinatorService:
     def global_weights(self) -> dict:
         return weights_to_json(self._model)
 
-    def aggregate(self, sid: str, deltas: list[dict]) -> dict:
+    def submit_delta(self, sid: str, student_id: int, delta: dict) -> dict:
+        """A selected student hands in its ΔW; it waits until the coordinator aggregates."""
+        session = self._get(sid)
+        with self._lock:
+            session.deltas[student_id] = delta
+            pending = len(session.deltas)
+        return {"received": student_id, "pending": pending}
+
+    def aggregate(self, sid: str, deltas: list[dict] | None = None) -> dict:
+        """Aggregate the ΔW handed in for this session, or an explicit list."""
+        if not deltas:
+            deltas = list(self._get(sid).deltas.values())
+        if not deltas:
+            return {"aggregated": 0}
         self._model = apply_delta(self._model, fedavg([weights_from_json(d) for d in deltas]))
+        self._get(sid).deltas.clear()
         return {"aggregated": len(deltas)}
 
     def finalize(self, sid: str) -> dict:

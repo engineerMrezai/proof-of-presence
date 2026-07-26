@@ -58,6 +58,13 @@ def build_router(service: CoordinatorService) -> APIRouter:
     def start(sid: str):
         return service.start_session(sid)
 
+    @router.get("/sessions/{sid}/published")
+    def published(sid: str):
+        try:
+            return service.published(sid)
+        except KeyError:
+            raise HTTPException(404, "session not found")
+
     @router.post("/sessions/{sid}/readiness")
     def readiness(sid: str, req: ReadinessReq):
         try:
