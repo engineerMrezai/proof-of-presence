@@ -18,3 +18,4 @@ seed: 42
 coordinator_url: "http://127.0.0.1:8100"
 client_url: "http://127.0.0.1:8200"
 results_dir: "results"
+max_workers: 10

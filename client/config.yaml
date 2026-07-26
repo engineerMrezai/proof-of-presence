@@ -8,7 +8,7 @@ error_model:
 
 federated_learning:
   epochs: 2
-  learning_rate: 0.05
+  learning_rate: 0.3
 
 service:
   host: "127.0.0.1"

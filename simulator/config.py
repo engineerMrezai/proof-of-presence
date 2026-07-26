@@ -25,6 +25,7 @@ class SimConfig:
     coordinator_url: str
     client_url: str
     results_dir: str
+    max_workers: int
 
     @property
     def alphas(self) -> tuple[float, float, float]:

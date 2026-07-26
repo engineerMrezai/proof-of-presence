@@ -5,4 +5,4 @@ model:
 
 training:
   epochs: 2
-  learning_rate: 0.05
+  learning_rate: 0.3
