@@ -1,0 +1,20 @@
+# Client-local (device) parameters.
+
+error_model:
+  alpha1: 0.4
+  alpha2: 0.3
+  alpha3: 0.3
+  epsilon_max: 0.3
+
+federated_learning:
+  epochs: 2
+  learning_rate: 0.3
+
+service:
+  host: "127.0.0.1"
+  port: 8200
+
+chain:
+  rpc_url: "http://127.0.0.1:8545"
+  abi_path: "../chain/artifacts/contracts/AttendanceSystem.sol/AttendanceSessionRegistry.json"
+  deployment_path: "../chain/deployment.local.json"

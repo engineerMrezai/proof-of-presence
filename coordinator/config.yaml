@@ -1,0 +1,28 @@
+# Coordinator parameters (spec defaults).
+
+require_zkp: true         # false only for the "no-ZKP" comparison scenario
+
+selection:
+  num_selected: 20        # K
+  beta1: 0.5
+  beta2: 0.5
+  greedy_ratio: 0.6       # 60% greedy, 40% random
+
+s_hat:
+  eta: 0.1                # S_hat update rate
+  init: random           # cold start
+
+service:
+  host: "127.0.0.1"
+  port: 8100
+
+chain:
+  rpc_url: "http://127.0.0.1:8545"
+  abi_path: "../chain/artifacts/contracts/AttendanceSystem.sol/AttendanceSessionRegistry.json"
+  deployment_path: "../chain/deployment.local.json"
+  coordinator_private_key: "0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80"
+
+ipfs:
+  api_url: "http://127.0.0.1:5001"
+
+seed: 42

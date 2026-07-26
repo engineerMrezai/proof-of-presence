@@ -1,0 +1,3 @@
+# Fixed-point scale for encoding reals into the integer circuit.
+
+scale: 1000

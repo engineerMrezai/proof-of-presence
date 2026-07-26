@@ -6,72 +6,52 @@ cheat-resistant readiness declaration.
 
 > Course project — Cryptocurrency, SBU.
 
-## Architecture
+## Architecture — three independent layers
 
-| Layer | Component | Tech |
+The system is split into the spec's three layers, each a self-contained folder
+with its **own config** and **own tests**, runnable on its own. A layer never
+imports another layer; they connect only through routers (the seam where an HTTP
+endpoint slots in later) and through the shared `packages/`.
+
+```
+chain/         # On-chain layer — Solidity contract on a local Hardhat node
+client/        # Client layer — student device software (Python)
+coordinator/   # Off-chain layer — Coordinator (Python)
+packages/      # Independently distributable libraries (pip-installable units):
+               #   schemas, signing, zkp, fl, chain-client, ipfs
+               #   see packages/README.md
+```
+
+`packages/` holds infrastructure and reusable tooling — gateways, adapters,
+crypto, models, message schemas — each a self-contained unit a layer installs on
+its own server. Domain/business logic stays inside its layer. For the shared
+crypto (`signing`, `zkp`, `fl`) capability is gated by which secret input you
+hold (private key, or the ZKP witness `S_real`), not by which file you have —
+the JWT model. Layers depend on `packages/`, never on each other.
+
+| Layer | Tech | Status |
 |---|---|---|
-| On-chain | `AttendanceSessionRegistry` smart contract | Solidity 0.8.24, Hardhat (local node) |
-| Off-chain | Coordinator, Student Client, Simulator | Python 3.11 |
-| ML | Attendance MLP (3→8 ReLU→1 Sigmoid) + FedAvg | PyTorch |
-| ZKP | Proof of `e_i < ε_max` without revealing `S_real`/`e_i` | Circom + snarkjs (Groth16) |
-| Storage | Models, session reports, result JSONs | IPFS (local Kubo node) |
+| `chain/` | Solidity 0.8.24, Hardhat | complete, runnable, 20 tests |
+| `client/` | Python 3.11 | scaffold |
+| `coordinator/` | Python 3.11 | scaffold |
 
-## Repository layout
-
-Each layer is a top-level package so the trust boundaries hold at the directory
-level. The client never imports the coordinator; the simulator is the harness
-that drives every layer over its own interface (like an integration test at the
-router level, not inside a service).
-
-Each layer owns its logic, a `router` (the only interface other layers call —
-the seam where an HTTP endpoint slots in later), and its own `tests/`.
-
-```
-config.yaml            # ALL tunable parameters (spec defaults) — no code edits needed
-common/                # shared config loader (no business logic)
-  config.py
-  tests/
-chain/                 # On-chain layer — Hardhat: contract, deploy, test/
-  contracts/  scripts/  test/
-coordinator/           # Off-chain layer — Coordinator (S_hat, selection, FedAvg, verify)
-client/                # Client layer — student device (independent; future UI/port)
-  student_client.py  error_model.py  router.py  tests/
-simulator/             # Test harness — plays N students, wires the layers' routers
-  student.py  state.py  tests/
-circuits/              # Circom circuits (ZKP): client=prover, coordinator=verifier
-results/               # simulation outputs (gitignored)
-docs/                  # design notes for the final report
-```
-
-## Prerequisites
-
-- Node.js ≥ 20, Python ≥ 3.11
-- Later phases: `circom` + `snarkjs` (ZKP), Kubo `ipfs` daemon (storage)
-
-## Setup
+## Running the chain layer
 
 ```bash
-pip install -r requirements.txt
-cd chain && npm install
+cd chain && npm install && npx hardhat test
 ```
 
-## Running tests
+See `chain/README.md` for local-node + deploy instructions.
 
-```bash
-# Python unit/integration tests
-pytest
+## Design decisions (full justification in the report)
 
-# Smart-contract tests (with gas report)
-cd chain && npx hardhat test
-```
-
-## Design decisions (summary — full justification in the report)
-
-- **Not-selected ≠ absent.** Students the Coordinator never challenged produce
-  no attendance observation: their `S_hat` is left untouched and `V_i` is
-  computed only over sessions in which they were selected. Only selected
-  students receive a ground-truth label `Y`.
-- **Cold start.** Initial `S_hat` is a uniform-random vector in [0,1]
-  (explicitly permitted by the spec); afterwards the η-update rule takes over.
-- **Local chain.** All 40 sessions run against a local Hardhat node
-  (public Sepolia RPCs are far too slow for the full simulation; approved by TA).
+- **Not-selected ≠ absent.** Students the Coordinator never challenged produce no
+  observation: their `S_hat` is left untouched and `V_i` counts only sessions
+  they were selected in. Only selected students get a ground-truth label `Y`.
+- **Cold start.** Initial `S_hat` is a uniform-random vector in [0,1] (allowed by
+  the spec); afterwards the η-update rule takes over.
+- **Local chain.** All sessions run against a local Hardhat node (public Sepolia
+  RPCs are far too slow; approved by TA).
+- **Layer independence.** Each layer carries its own config so it can run and be
+  tested alone; the simulator that drives them end-to-end is reintroduced once
+  the coordinator exists.

@@ -1,0 +1,259 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>Student Client</title>
+<style>
+  body { font-family: Tahoma, sans-serif; margin: 24px; background: #f6f7f9; color: #222; }
+  h1 { font-size: 20px; margin: 0 0 4px; }
+  .sub { color: #777; font-size: 12px; margin-bottom: 18px; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; align-items: start; }
+  .card { background: #fff; border: 1px solid #e2e4e8; border-radius: 8px; padding: 14px; }
+  .card h2 { font-size: 14px; margin: 0 0 10px; display: flex; align-items: center; gap: 8px; }
+  .tag { font-size: 10px; padding: 2px 7px; border-radius: 10px; font-weight: bold; }
+  .auto { background: #e3f4ec; color: #1D9E75; }
+  .manual { background: #fdeeef; color: #D14D57; }
+  button { font-family: inherit; font-size: 13px; padding: 7px 14px; border: 0; border-radius: 6px;
+           background: #1D9E75; color: #fff; cursor: pointer; }
+  button:disabled { background: #c3c5cc; cursor: not-allowed; }
+  input { font-family: Consolas, monospace; font-size: 12px; padding: 6px 8px; width: 62px;
+          border: 1px solid #d8dade; border-radius: 5px; direction: ltr; text-align: center; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .stat { display: flex; justify-content: space-between; padding: 5px 0; border-bottom: 1px dashed #eceef2; font-size: 13px; }
+  .stat:last-child { border: 0; }
+  .stat b { font-family: Consolas, monospace; }
+  .mono { font-family: Consolas, monospace; font-size: 11px; word-break: break-all; color: #555; }
+  .log { background: #1e1f24; color: #d6d9e0; border-radius: 6px; padding: 10px; height: 190px;
+         overflow-y: auto; font-family: Consolas, monospace; font-size: 11px; direction: ltr; text-align: left; }
+  .log div { padding: 1px 0; }
+  .err { color: #ff8b8b; }
+  .ok { color: #7ee0b0; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; background: #c3c5cc; }
+  .dot.on { background: #1D9E75; }
+  .banner { padding: 10px 12px; border-radius: 6px; font-size: 13px; margin-bottom: 10px; }
+  .waiting { background: #f2f3f6; color: #777; }
+  .picked { background: #e3f4ec; color: #16704f; font-weight: bold; }
+  .private { border-right: 3px solid #D14D57; padding-right: 9px; }
+</style>
+</head>
+<body>
+
+<h1>Student Client</h1>
+<div class="sub">
+  <span class="dot" id="dot"></span> <span id="health">در حال بررسی…</span>
+  &nbsp;·&nbsp; <span class="tag auto">خودکار</span> روی دستگاه دانشجو
+  &nbsp; <span class="tag manual">دستی</span> نیازمند تأیید دانشجو
+</div>
+
+<div class="grid">
+
+  <div class="card">
+    <h2>۱. ثبت‌نام دستگاه <span class="tag manual">دستی</span></h2>
+    <div class="row">
+      شناسه دانشجو <input id="sidIn" value="1">
+      <button id="btnReg">ثبت‌نام</button>
+    </div>
+    <div style="margin-top:10px">
+      <div class="stat"><span>آدرس کیف پول</span></div>
+      <div class="mono" id="addr">—</div>
+    </div>
+  </div>
+
+  <div class="card private">
+    <h2>۲. وضعیت واقعی دستگاه <span class="tag auto">خودکار</span></h2>
+    <div class="sub" style="margin:0 0 8px">این سه عدد هرگز از دستگاه خارج نمی‌شن.</div>
+    <div class="row">
+      E <input id="e" value="0.80">
+      Q <input id="q" value="0.78">
+      D <input id="d" value="0.82">
+    </div>
+    <div style="margin-top:10px">
+      <div class="stat"><span>S_hat اعلام‌شده توسط کوردیناتور</span></div>
+      <div class="mono" id="shat">هنوز جلسه‌ای منتشر نشده</div>
+      <div class="stat" style="margin-top:6px"><span>P(attend) اعلام‌شده</span><b id="pattend">—</b></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>۳. اعلام آمادگی + اثبات ZKP <span class="tag manual">دستی</span></h2>
+    <div class="sub" style="margin:0 0 8px">خطا محلی حساب می‌شه؛ فقط ready و اثبات ارسال می‌شن.</div>
+    <div class="row"><button id="btnReady" disabled>محاسبه و ارسال آمادگی</button></div>
+    <div style="margin-top:10px">
+      <div class="stat"><span>وضعیت</span><b id="ready">—</b></div>
+      <div class="stat"><span>زمان تولید اثبات</span><b id="proveMs">—</b></div>
+      <div class="stat"><span>پذیرش کوردیناتور</span><b id="accepted">—</b></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>۴. حضور و آموزش محلی</h2>
+    <div class="banner waiting" id="banner">در انتظار انتشار جلسه از سمت کوردیناتور…</div>
+    <div class="row">
+      <button id="btnSign" disabled>امضای چالش <span class="tag manual">دستی</span></button>
+      <button id="btnTrain" disabled>آموزش و ارسال ΔW <span class="tag manual">دستی</span></button>
+    </div>
+    <div style="margin-top:10px">
+      <div class="stat"><span>حضور ثبت‌شده</span><b id="att">—</b></div>
+      <div class="stat"><span>ΔW ارسال‌شده</span><b id="dw">—</b></div>
+    </div>
+  </div>
+
+</div>
+
+<div class="card" style="margin-top:16px">
+  <h2>رویدادها</h2>
+  <div class="log" id="log"></div>
+</div>
+
+<script>
+const CLIENT = "http://127.0.0.1:8200";
+const COORD  = "http://127.0.0.1:8100";
+
+let me = null, addr = null, sessionId = null, challenge = null, sHat = null, history = [];
+
+const $ = id => document.getElementById(id);
+const log = (m, cls = "") => {
+  const d = document.createElement("div");
+  if (cls) d.className = cls;
+  d.textContent = new Date().toLocaleTimeString("en-GB") + "  " + m;
+  $("log").prepend(d);
+};
+
+async function api(base, path, opts = {}) {
+  const r = await fetch(base + path, {
+    headers: { "Content-Type": "application/json" }, ...opts
+  });
+  if (!r.ok) throw new Error(path + " → " + r.status + " " + (await r.text()).slice(0, 120));
+  return r.json();
+}
+
+// a throwaway wallet, generated in the page — the key never goes anywhere but the client service
+function newWallet() {
+  const b = new Uint8Array(32);
+  crypto.getRandomValues(b);
+  return "0x" + [...b].map(x => x.toString(16).padStart(2, "0")).join("");
+}
+
+async function health() {
+  try {
+    const h = await api(CLIENT, "/health");
+    $("dot").classList.add("on");
+    $("health").textContent = `متصل · ${h.students} دستگاه ثبت‌شده`;
+  } catch {
+    $("dot").classList.remove("on");
+    $("health").textContent = "سرویس کلاینت در دسترس نیست (:8200)";
+  }
+}
+
+$("btnReg").onclick = async () => {
+  try {
+    me = parseInt($("sidIn").value, 10);
+    const key = newWallet();
+    // derive the address by registering, then read it back from the coordinator's view
+    const r = await api(CLIENT, `/students/${me}`, {
+      method: "POST", body: JSON.stringify({ address: "0x0", private_key: key })
+    });
+    addr = r.address;
+    $("addr").textContent = addr;
+    await api(COORD, "/students", {
+      method: "POST", body: JSON.stringify({ student_id: me, address: addr })
+    });
+    $("btnReady").disabled = false;
+    log(`دانشجو ${me} ثبت‌نام شد و به کوردیناتور معرفی شد`, "ok");
+  } catch (e) { log(e.message, "err"); }
+};
+
+$("btnReady").onclick = async () => {
+  if (!sessionId) { log("هنوز جلسه‌ای منتشر نشده", "err"); return; }
+  try {
+    const sReal = [+$("e").value, +$("q").value, +$("d").value];
+    await api(CLIENT, `/students/${me}/read-state`, {
+      method: "POST", body: JSON.stringify({ s_real: sReal })
+    });
+    const pkg = await api(CLIENT, `/students/${me}/readiness`, {
+      method: "POST", body: JSON.stringify({ s_hat: sHat })
+    });
+    $("ready").textContent = pkg.ready ? "آماده (e_i < ε)" : "آماده نیست";
+    $("proveMs").textContent = pkg.prove_ms ? Math.round(pkg.prove_ms) + " ms" : "—";
+    log(pkg.ready ? "خطا زیر آستانه بود؛ اثبات ZKP ساخته شد" : "خطا بالای آستانه — اثباتی ساخته نشد");
+
+    const res = await api(COORD, `/sessions/${sessionId}/readiness`, {
+      method: "POST",
+      body: JSON.stringify({ student_id: me, ready: pkg.ready, proof: pkg.proof })
+    });
+    $("accepted").textContent = res.accepted ? "پذیرفته شد" : "رد شد: " + (res.reason || "");
+    log(res.accepted ? "کوردیناتور اثبات رو تأیید کرد" : "کوردیناتور رد کرد: " + res.reason,
+        res.accepted ? "ok" : "err");
+    if (pkg.ready) history.push([sReal, 1]);
+  } catch (e) { log(e.message, "err"); }
+};
+
+$("btnSign").onclick = async () => {
+  try {
+    const s = await api(CLIENT, `/students/${me}/sign`, {
+      method: "POST", body: JSON.stringify({ challenge })
+    });
+    const r = await api(COORD, `/sessions/${sessionId}/attendance`, {
+      method: "POST", body: JSON.stringify({ student_id: me, signature: s.signature })
+    });
+    $("att").textContent = r.valid ? "تأیید شد" : "امضا نامعتبر";
+    log(r.valid ? "چالش امضا شد و حضور روی زنجیره ثبت شد" : "امضا رد شد", r.valid ? "ok" : "err");
+  } catch (e) { log(e.message, "err"); }
+};
+
+$("btnTrain").onclick = async () => {
+  try {
+    const gw = await api(COORD, "/model");
+    const X = history.map(h => h[0]), Y = history.map(h => h[1]);
+    if (!X.length) { log("تاریخچه‌ای برای آموزش نیست", "err"); return; }
+    const r = await api(CLIENT, `/students/${me}/train`, {
+      method: "POST",
+      body: JSON.stringify({ global_weights: gw.weights, X, Y })
+    });
+    $("dw").textContent = "ارسال شد";
+    // hand ΔW to the coordinator UI, which aggregates it manually
+    localStorage.setItem("pop_delta", JSON.stringify(r.delta));
+    localStorage.removeItem("pop_delta");
+    log(`مدل با ${X.length} نمونه محلی آموزش دید؛ فقط ΔW ارسال شد`, "ok");
+  } catch (e) { log(e.message, "err"); }
+};
+
+// the student watches for the coordinator's announcement — this is the "publish -> student sees it" step
+async function poll() {
+  health();
+  if (me === null) return;
+  try {
+    const found = await api(CLIENT, `/students/${me}/listen`, { method: "POST" });
+    if (found.challenge && found.challenge !== challenge) {
+      challenge = found.challenge;
+      $("banner").className = "banner picked";
+      $("banner").textContent = "شما برای این جلسه انتخاب شدید — چالش دریافت شد";
+      $("btnSign").disabled = false;
+      $("btnTrain").disabled = false;
+      log("رویداد SessionStarted از زنجیره خونده شد — انتخاب شدید", "ok");
+    }
+  } catch {}
+}
+
+// discover an open session and read what the coordinator published for this student
+async function discover() {
+  if (me === null || sessionId) return;
+  const guess = localStorage.getItem("pop_sid");
+  if (!guess) return;
+  try {
+    const p = await api(COORD, `/sessions/${guess}/published`);
+    if (p.published[me]) {
+      sessionId = guess;
+      sHat = p.published[me].s_hat;
+      $("shat").textContent = "[" + sHat.map(v => v.toFixed(3)).join(", ") + "]";
+      $("pattend").textContent = p.published[me].p_attend.toFixed(3);
+      log(`جلسه ${guess} منتشر شد — S_hat و P(attend) دریافت شد`, "ok");
+    }
+  } catch {}
+}
+
+setInterval(() => { poll(); discover(); }, 2000);
+poll();
+</script>
+</body>
+</html>

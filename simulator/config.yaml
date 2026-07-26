@@ -1,0 +1,21 @@
+# Simulator parameters (spec defaults). Use a small N/M for a quick smoke run.
+
+num_students: 100         # N
+num_selected: 20          # K
+num_sessions: 40          # M
+noise_sigma: 0.1          # sigma
+low_profile_ratio: 0.3    # 30% low-online students
+low_online_prob: 0.4
+high_online_prob: 0.9
+cheater_ratio: 0.2        # 20% cheaters in the no-ZKP scenario
+alpha1: 0.4
+alpha2: 0.3
+alpha3: 0.3
+epsilon_max: 0.3
+fl_test_size: 200         # test set for FL accuracy
+seed: 42
+
+coordinator_url: "http://127.0.0.1:8100"
+client_url: "http://127.0.0.1:8200"
+results_dir: "results"
+max_workers: 10

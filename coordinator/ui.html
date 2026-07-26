@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>Coordinator</title>
+<style>
+  body { font-family: Tahoma, sans-serif; margin: 24px; background: #f6f7f9; color: #222; }
+  h1 { font-size: 20px; margin: 0 0 4px; }
+  .sub { color: #777; font-size: 12px; margin-bottom: 18px; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; align-items: start; }
+  .card { background: #fff; border: 1px solid #e2e4e8; border-radius: 8px; padding: 14px; }
+  .card h2 { font-size: 14px; margin: 0 0 10px; display: flex; align-items: center; gap: 8px; }
+  .tag { font-size: 10px; padding: 2px 7px; border-radius: 10px; font-weight: bold; }
+  .auto { background: #e3f4ec; color: #1D9E75; }
+  .manual { background: #fdeeef; color: #D14D57; }
+  button { font-family: inherit; font-size: 13px; padding: 7px 14px; border: 0; border-radius: 6px;
+           background: #534AB7; color: #fff; cursor: pointer; }
+  button:disabled { background: #c3c5cc; cursor: not-allowed; }
+  button.ghost { background: #eceef2; color: #333; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .stat { display: flex; justify-content: space-between; padding: 5px 0; border-bottom: 1px dashed #eceef2; font-size: 13px; }
+  .stat:last-child { border: 0; }
+  .stat b { font-family: Consolas, monospace; }
+  .mono { font-family: Consolas, monospace; font-size: 11px; word-break: break-all; color: #555; }
+  .log { background: #1e1f24; color: #d6d9e0; border-radius: 6px; padding: 10px; height: 190px;
+         overflow-y: auto; font-family: Consolas, monospace; font-size: 11px; direction: ltr; text-align: left; }
+  .log div { padding: 1px 0; }
+  .err { color: #ff8b8b; }
+  .ok { color: #7ee0b0; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; background: #c3c5cc; }
+  .dot.on { background: #1D9E75; }
+  table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  th, td { text-align: right; padding: 4px 6px; border-bottom: 1px solid #f0f1f4; }
+  th { color: #777; font-weight: normal; }
+  .scroll { max-height: 200px; overflow-y: auto; }
+</style>
+</head>
+<body>
+
+<h1>Coordinator</h1>
+<div class="sub">
+  <span class="dot" id="dot"></span> <span id="health">در حال بررسی…</span>
+  &nbsp;·&nbsp; <span class="tag auto">خودکار</span> بخشی از جریان جلسه
+  &nbsp; <span class="tag manual">دستی</span> نیازمند تأیید مدرس
+</div>
+
+<div class="grid">
+
+  <div class="card">
+    <h2>۱. شروع جلسه <span class="tag auto">خودکار</span></h2>
+    <div class="row">
+      <button id="btnStart">باز کردن کلاس</button>
+      <button class="ghost" id="btnReset">ریست</button>
+    </div>
+    <div style="margin-top:10px">
+      <div class="stat"><span>شناسه جلسه</span><b id="sid">—</b></div>
+      <div class="stat"><span>دانشجویان ثبت‌نام‌شده</span><b id="nstudents">—</b></div>
+      <div class="stat"><span>S_hat منتشرشده</span><b id="npublished">—</b></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>۲. دریافت آمادگی <span class="tag auto">خودکار</span></h2>
+    <div class="sub" style="margin:0 0 8px">اثبات‌های ZKP به‌محض رسیدن اعتبارسنجی می‌شن.</div>
+    <div class="stat"><span>کاندیدهای معتبر</span><b id="ncand">0</b></div>
+    <div class="scroll" style="margin-top:8px"><table id="tblCand"><tbody></tbody></table></div>
+  </div>
+
+  <div class="card">
+    <h2>۳. انتخاب دانشجویان <span class="tag manual">دستی</span></h2>
+    <div class="row">
+      <button id="btnSelect" disabled>اجرای انتخاب</button>
+    </div>
+    <div style="margin-top:10px">
+      <div class="stat"><span>تعداد منتخب</span><b id="nsel">—</b></div>
+      <div class="stat"><span>چالش (از قرارداد)</span></div>
+      <div class="mono" id="challenge">—</div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>۴. یادگیری فدرالی <span class="tag manual">دستی</span></h2>
+    <div class="sub" style="margin:0 0 8px">ΔW دانشجویان با FedAvg تجمیع و روی مدل جهانی اعمال می‌شه.</div>
+    <div class="row">
+      <button id="btnAgg" disabled>تجمیع وزن‌ها</button>
+      <button id="btnFinal" disabled>پایان جلسه</button>
+    </div>
+    <div style="margin-top:10px">
+      <div class="stat"><span>ΔW تجمیع‌شده</span><b id="nagg">—</b></div>
+      <div class="stat"><span>دقت انتخاب</span><b id="prec">—</b></div>
+      <div class="stat"><span>Gas کل</span><b id="gas">—</b></div>
+      <div class="stat"><span>Model CID</span></div>
+      <div class="mono" id="cid">—</div>
+    </div>
+  </div>
+
+</div>
+
+<div class="card" style="margin-top:16px">
+  <h2>رویدادها</h2>
+  <div class="log" id="log"></div>
+</div>
+
+<script>
+const API = "http://127.0.0.1:8100";
+let sid = null, deltas = [];
+
+const $ = id => document.getElementById(id);
+const log = (m, cls = "") => {
+  const d = document.createElement("div");
+  if (cls) d.className = cls;
+  d.textContent = new Date().toLocaleTimeString("en-GB") + "  " + m;
+  $("log").prepend(d);
+};
+
+async function api(path, opts = {}) {
+  const r = await fetch(API + path, {
+    headers: { "Content-Type": "application/json" }, ...opts
+  });
+  if (!r.ok) throw new Error(path + " → " + r.status + " " + (await r.text()).slice(0, 120));
+  return r.json();
+}
+
+async function health() {
+  try {
+    const h = await api("/health");
+    $("dot").classList.add("on");
+    $("health").textContent = `متصل · ${h.students} دانشجو · ZKP ${h.zkp_built ? "آماده" : "ساخته‌نشده"}`;
+    $("nstudents").textContent = h.students;
+  } catch {
+    $("dot").classList.remove("on");
+    $("health").textContent = "سرویس در دسترس نیست (:8100)";
+  }
+}
+
+$("btnReset").onclick = async () => {
+  try {
+    await api("/reset", { method: "POST", body: JSON.stringify({ require_zkp: true }) });
+    sid = null; deltas = [];
+    ["sid","npublished","ncand","nsel","challenge","nagg","prec","gas","cid"].forEach(k => $(k).textContent = "—");
+    $("ncand").textContent = "0";
+    $("tblCand").querySelector("tbody").innerHTML = "";
+    ["btnSelect","btnAgg","btnFinal"].forEach(b => $(b).disabled = true);
+    log("state پاک شد", "ok");
+    health();
+  } catch (e) { log(e.message, "err"); }
+};
+
+$("btnStart").onclick = async () => {
+  try {
+    sid = "s-" + Math.random().toString(16).slice(2, 10);
+    const r = await api(`/sessions/${sid}/start`, { method: "POST" });
+    const n = Object.keys(r.published).length;
+    $("sid").textContent = sid;
+    $("npublished").textContent = n;
+    $("btnSelect").disabled = false;
+    log(`جلسه ${sid} باز شد — S_hat و P(attend) برای ${n} دانشجو منتشر شد`, "ok");
+    if (n === 0) log("هیچ دانشجویی ثبت‌نام نکرده؛ اول از UI کلاینت ثبت‌نام کن", "err");
+  } catch (e) { log(e.message, "err"); }
+};
+
+$("btnSelect").onclick = async () => {
+  try {
+    const r = await api(`/sessions/${sid}/select`, {
+      method: "POST", body: JSON.stringify({ mode: "greedy" })
+    });
+    $("nsel").textContent = r.selected.length;
+    $("challenge").textContent = r.challenge;
+    $("btnAgg").disabled = false;
+    $("btnFinal").disabled = false;
+    log(`${r.selected.length} دانشجو انتخاب شد؛ چالش از قرارداد گرفته شد`, "ok");
+  } catch (e) { log(e.message, "err"); }
+};
+
+$("btnAgg").onclick = async () => {
+  if (!deltas.length) { log("هنوز ΔW ای نرسیده — از UI کلاینت آموزش بزن", "err"); return; }
+  try {
+    const r = await api(`/sessions/${sid}/aggregate`, {
+      method: "POST", body: JSON.stringify({ deltas })
+    });
+    $("nagg").textContent = r.aggregated;
+    log(`${r.aggregated} ΔW با FedAvg تجمیع و روی مدل اعمال شد`, "ok");
+    deltas = [];
+  } catch (e) { log(e.message, "err"); }
+};
+
+$("btnFinal").onclick = async () => {
+  try {
+    const r = await api(`/sessions/${sid}/finalize`, { method: "POST" });
+    $("prec").textContent = r.selection_precision.toFixed(2);
+    $("gas").textContent = r.gas.total.toLocaleString("en-US");
+    $("cid").textContent = r.model_cid;
+    log(`جلسه بسته شد — حاضر ${r.present.length}/${r.selected.length} · CID روی زنجیره ثبت شد`, "ok");
+    ["btnSelect","btnAgg","btnFinal"].forEach(b => $(b).disabled = true);
+  } catch (e) { log(e.message, "err"); }
+};
+
+// the client UI drops ΔW here so the coordinator can aggregate on demand
+window.addEventListener("storage", e => {
+  if (e.key === "pop_delta" && e.newValue) {
+    deltas.push(JSON.parse(e.newValue));
+    log(`ΔW از یک دانشجو رسید (در صف: ${deltas.length})`);
+  }
+});
+
+async function poll() {
+  if (sid) {
+    try {
+      const p = await api(`/sessions/${sid}/published`);
+      $("ncand").textContent = p.candidates.length;
+      $("tblCand").querySelector("tbody").innerHTML =
+        p.candidates.map(c => `<tr><td>دانشجو ${c}</td><td style="color:#1D9E75">اثبات معتبر</td></tr>`).join("");
+    } catch {}
+  }
+  health();
+}
+poll();
+setInterval(poll, 2000);
+</script>
+</body>
+</html>
